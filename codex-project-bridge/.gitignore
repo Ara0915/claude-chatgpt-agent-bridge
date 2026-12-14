@@ -1,0 +1,12 @@
+node_modules/
+.test-work/
+settings.json
+approvals/
+sessions/
+.env
+.env.*
+*.log
+*.tmp
+*.zip
+*.plugin
+.mcp.json

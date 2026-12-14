@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "codex-project-bridge": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/src/server.mjs"
+      ]
+    }
+  }
+}
