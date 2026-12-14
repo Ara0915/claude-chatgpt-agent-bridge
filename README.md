@@ -1,3 +1,27 @@
+# Codex Project Bridge 1.3.0
+
+本 fork 基於 [JC Harvey 的 Claude + ChatGPT Agent Bridge v0.2.0](https://github.com/jcharveyjr/claude-chatgpt-agent-bridge/tree/v0.2.0)，並沿用 [MIT 授權](LICENSE)。這個版本為 Windows 的 Claude Cowork、Claude Code 與 Codex 加入以下工作流程。
+
+- **雙向委派**：Claude Cowork 可呼叫 Codex，Codex 可呼叫本機 Claude Code，兩端都能取得任務結果。
+- **工作區與寫入核准**：用同一個管理視窗切換專案資料夾、選模型與思考強度、追蹤進度。任務預設唯讀，寫入須由使用者逐筆核准，核准後自動派送。
+- **共用審查準則**：兩端的執行者會收到同一套獨立審查準則，涵蓋程式退化、測試與性能驗證。Windows 上的 Claude 執行端目前支援檔案操作，終端機執行仍列為待辦。
+
+## 安裝 1.3.0
+
+在 Windows 準備 Node.js 20 以上與 npm、已登入的 Codex CLI，以及支援本機自訂 MCP 插件的 Claude Cowork。若要由 Codex 委派給 Claude，也需要已登入的 Claude Code。在本 repository 根目錄執行：
+
+```powershell
+cd codex-project-bridge
+npm install --ignore-scripts
+npm run setup
+```
+
+開啟 setup 印出的 `Open-Manager.cmd` 設定工作區，再依 [使用與交接說明](codex-project-bridge/MAINTENANCE.md) 登記兩個方向的 MCP 連線。可查閱 [套件 README](codex-project-bridge/README.md) 與 [版本紀錄](codex-project-bridge/CHANGELOG.md)。
+
+---
+
+以下保留上游專案的 README。
+
 # Claude + ChatGPT Agent Bridge
 
 Agent Bridge is a working MCP task broker that lets Claude and Codex/ChatGPT agents assign bounded work to one another, continue independently, and retrieve the peer result later.
