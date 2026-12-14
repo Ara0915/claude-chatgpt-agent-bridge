@@ -1,22 +1,26 @@
 import {readFile,writeFile,mkdir,rename,stat,realpath,access,open} from 'node:fs/promises';
 import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
-import {readFileSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {claudeSelection} from './claude-worker.mjs';
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const within=(child,parent)=>{const rel=path.relative(parent,child);return rel===''||(!rel.startsWith('..'+path.sep)&&rel!=='..'&&!path.isAbsolute(rel));};
-export const modelCatalog=JSON.parse(readFileSync(new URL('./models.json',import.meta.url),'utf8')).models;
+export function readModelCatalog(root) {
+ const local=root&&path.join(root,'models.json');
+ const file=local&&existsSync(local)?local:new URL('./models.json',import.meta.url);
+ return JSON.parse(readFileSync(file,'utf8')).models;
+}
+export const modelCatalog=readModelCatalog();
 export const supportedModels=modelCatalog.map(m=>m.id);
-export function modelSelection(settings) {
- const fresh=JSON.parse(readFileSync(new URL('./models.json',import.meta.url),'utf8')).models;
- modelCatalog.splice(0,modelCatalog.length,...fresh);supportedModels.splice(0,supportedModels.length,...fresh.map(m=>m.id));
+export function modelSelection(settings,root) {
  const model=settings.model?.trim();
  if(!model||!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$/.test(model))throw new Error('請先在管理視窗設定明確的模型名稱。');
- if(!supportedModels.includes(model))throw new Error('模型不在支援選單內，任務未執行。請在管理視窗重新選擇模型。');
- if(modelCatalog.find(m=>m.id===model).available===false)throw new Error('此模型尚未出現在目前 Codex 可用清單。請更新 Codex CLI（6.3 Astra 需 0.177.1 以上）後同步模型；不會自動改用其他模型。');
+ const definition=readModelCatalog(root).find(m=>m.id===model);
+ if(!definition)throw new Error('模型不在支援選單內，任務未執行。請在管理視窗重新選擇模型。');
+ if(definition.available===false)throw new Error('此模型尚未出現在目前 Codex 可用清單。請更新 Codex CLI（6.3 Astra 需 0.177.1 以上）後同步模型；不會自動改用其他模型。');
  const reasoningEffort=settings.reasoningEffort??'medium';
- if(!modelCatalog.find(m=>m.id===model).reasoningEfforts.includes(reasoningEffort))throw new Error('此模型不支援所選推理強度，任務未執行。');
+ if(!definition.reasoningEfforts.includes(reasoningEffort))throw new Error('此模型不支援所選推理強度，任務未執行。');
  return {model,reasoningEffort};
 }
 export class Policy {
@@ -40,7 +44,7 @@ export class Policy {
   if(!task||task.length+context.length+successCriteria.join('').length>50000)throw new Error('任務內容空白或超過 50000 字元。');
   const targetAgent=input.targetAgent??'codex';
   if(!['codex','claude'].includes(targetAgent))throw new Error('不支援的執行端。');
-  const selection=targetAgent==='claude'?claudeSelection(settings):modelSelection(settings);
+  const selection=targetAgent==='claude'?claudeSelection(settings):modelSelection(settings,this.root);
   // The original Codex fingerprint stays compatible with existing grants.
   const route=targetAgent==='claude'?{sourceAgent:'codex',targetAgent}:{};
   const snapshot={workspace,workspacePath,task,context,successCriteria,...selection,...route};

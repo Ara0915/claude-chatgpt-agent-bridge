@@ -32,8 +32,6 @@ await writeFile(path.join(home,'Run-ModelSync.ps1'),'\ufeff'+await readFile(path
 await cp(path.join(repo,'src/models.json'),path.join(home,'models.json'));
 await cp(path.join(repo,'src/claude-models.json'),path.join(home,'claude-models.json'));
 await writeFile(path.join(home,'Manage-CodexBridge.ps1'),'\ufeff'+manager.replace(/^\ufeff/,''));
-await mkdir(path.join(repo,'.claude-plugin'),{recursive:true});
-await writeFile(path.join(repo,'.claude-plugin/plugin.json'),JSON.stringify({name:'codex-project-bridge',version:'1.3.0',description:'Delegate local Codex tasks; read-only by default, one-task writes require human approval.',license:'MIT'},null,2));
 await writeFile(path.join(repo,'.mcp.json'),JSON.stringify({mcpServers:{'codex-project-bridge':{command:process.execPath,args:[path.join(repo,'src/server.mjs')],env:{CODEX_PROJECT_BRIDGE_HOME:home}}}},null,2));
 await writeFile(path.join(home,'Open-Manager.cmd'),'@echo off\r\npowershell.exe -NoProfile -ExecutionPolicy Bypass -File "'+path.join(home,'Manage-CodexBridge.ps1')+'"\r\n');
 console.log('Setup complete. Settings and approvals: '+home);

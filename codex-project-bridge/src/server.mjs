@@ -3,7 +3,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 import {createRequire} from 'node:module';
 import {randomUUID} from 'node:crypto';
 import {homedir} from 'node:os';
-import {Policy,guardedAdapter,modelSelection,modelCatalog} from './policy.mjs';
+import {Policy,guardedAdapter,modelSelection,readModelCatalog} from './policy.mjs';
 import {resolveCodexCommand} from './codex-command.mjs';
 import {resolvePythonRuntime,pythonEnvironment,pythonInstructions} from './python-runtime.mjs';
 import {storedTasks,approvalProgress} from './auto-dispatch.mjs';
@@ -12,7 +12,7 @@ import {loadReviewPolicy,withReviewPolicy} from './review-policy.mjs';
 import {syncModels} from './model-sync.mjs';
 import {createClaudeWorker,claudeSelection,claudeModels,claudeEfforts} from './claude-worker.mjs';
 
-export function codexArgs(mode,selection) {
+export function codexArgs(mode,selection,root) {
  if(!['read_only','workspace_write'].includes(mode))throw new Error('Invalid permission mode.');
  const args=['--ask-for-approval','never','exec','--ignore-user-config','--ephemeral','--json','--sandbox',mode==='read_only'?'read-only':'workspace-write','--skip-git-repo-check',
   '-c','sandbox_workspace_write.writable_roots=[]','-c','sandbox_workspace_write.network_access=false','-c','sandbox_workspace_write.exclude_tmpdir_env_var=true','-c','sandbox_workspace_write.exclude_slash_tmp=true'];
@@ -20,7 +20,7 @@ export function codexArgs(mode,selection) {
  // an explicit backend, native Windows CLI can reject even read-only commands.
  if(process.platform==='win32')args.push('-c','windows.sandbox="elevated"');
  args.push('-c','mcp_servers.codex_project_bridge.enabled=false');
- const {model,reasoningEffort}=modelSelection(selection??{});
+ const {model,reasoningEffort}=modelSelection(selection??{},root);
  args.push('--model',model,'-c','model_reasoning_effort='+JSON.stringify(reasoningEffort));
  return args;
 }
@@ -61,8 +61,8 @@ export async function createBridge(root,{worker,claudeWorker,caller='claude'}={}
    const current=await policy.settings();
    const command=await resolveCodexCommand(current.codexCommand,{findCommand});
    const python=await resolvePythonRuntime(current,request.workspacePath,{findCommand});
-   const selection=modelSelection({model:request.task.metadata.bridge_model,reasoningEffort:request.task.metadata.bridge_reasoning_effort});
-   const args=codexArgs(request.task.mode,selection);
+   const selection={model:request.task.metadata.bridge_model,reasoningEffort:request.task.metadata.bridge_reasoning_effort};
+   const args=codexArgs(request.task.mode,selection,root);
    args.push(request.prompt+'\n\nBridge constraints: Stay within the selected project. Never edit the bridge settings or approvals. Do not delegate again. Do not submit cluster jobs, download datasets, install dependencies, or launch long training unless separately authorized by the human. Write permission applies only to the approved task; stop and report if its scope changes.');
    args[args.length-1]+='\n\n'+pythonInstructions(python);
    request.signal.throwIfAborted();
@@ -97,13 +97,13 @@ export async function createBridge(root,{worker,claudeWorker,caller='claude'}={}
   const review=await loadReviewPolicy();
   const python=await resolvePythonRuntime(fresh,fresh.workspaces[fresh.defaultWorkspace],{findCommand});
   let codexSelection;
-  try { codexSelection=modelSelection(fresh); }
+  try { codexSelection=modelSelection(fresh,root); }
   catch(error){codexSelection={model:fresh.model,reasoningEffort:fresh.reasoningEffort,modelSelectionError:error.message};}
   return {
    protocol:'MCP',version:'1.3.0',caller,targetAgent:peer,
    agents:{codex:await codex.isAvailable(),claude:{...await claude.isAvailable(),...claudeSelection(fresh),modelOptions:claudeModels,effortOptions:claudeEfforts}},
    python,modelSync,reviewPolicy:{enabled:true,version:review.version,sha256:review.sha256},
-   ...codexSelection,modelSelection:'explicit CLI --model; selection captured at submission',modelOptions:modelCatalog,
+   ...codexSelection,modelSelection:'explicit CLI --model; selection captured at submission',modelOptions:readModelCatalog(root),
    workspaces:fresh.workspaces,defaultWorkspace:fresh.defaultWorkspace,defaultMode:'read_only',
    supportedModes:['read_only','workspace_write'],
    writeAuthorization:'OFF by default. One exact task, agent, folder and model. Human GUI approval expires after 8 hours; revocation is monitored.',

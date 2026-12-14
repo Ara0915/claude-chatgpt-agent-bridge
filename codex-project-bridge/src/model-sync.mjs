@@ -39,7 +39,7 @@ export async function queryModels(command){
   throw new Error('Model discovery pagination limit reached.');
  }finally{lines.close();child.stdin.end();child.kill();}
 }
-export async function syncModels(root,{force=false,command,query=queryModels,allowLiveDiscovery=false,cacheFile=path.join(homedir(),'.codex','models_cache.json'),catalogFile=new URL('./models.json',import.meta.url),now=Date.now()}={}){
+export async function syncModels(root,{force=false,command,query=queryModels,allowLiveDiscovery=false,cacheFile=path.join(homedir(),'.codex','models_cache.json'),catalogFile=path.join(root,'models.json'),now=Date.now()}={}){
  const statusFile=path.join(root,'model-sync-status.json');let previous={};
  try{previous=JSON.parse(await readFile(statusFile,'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}
  if(!force&&now-Date.parse(previous.lastAttemptAt)<day)return previous;

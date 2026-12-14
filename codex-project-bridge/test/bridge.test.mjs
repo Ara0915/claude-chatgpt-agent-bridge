@@ -40,9 +40,12 @@ const syncCatalog=path.join(syncRoot,'models.json');const syncSettings=JSON.stri
 await writeFile(path.join(syncRoot,'settings.json'),syncSettings);await writeFile(syncCatalog,JSON.stringify({models:[{id:'gpt-6.1-sol',reasoningEfforts:['medium']},{id:'gpt-6.3-astra',reasoningEfforts:['high'],available:false}]}));
 const discovered=normalizeModels([{model:'gpt-6.3-astra',displayName:'Astra',supportedReasoningEfforts:[{reasoningEffort:'high'},{reasoningEffort:'max'}]},{model:'gpt-reserve',hidden:true}]);
 assert.equal(discovered.length,1);assert.throws(()=>normalizeModels([]),/invalid/);checked('model synchronization validates discovery and excludes hidden models');
-let syncCalls=0;const syncOptions={catalogFile:syncCatalog,allowLiveDiscovery:true,now:Date.now(),query:async()=>{syncCalls++;return discovered;}};
+let syncCalls=0;const syncOptions={allowLiveDiscovery:true,now:Date.now(),query:async()=>{syncCalls++;return discovered;}};
 assert.equal((await syncModels(syncRoot,syncOptions)).state,'updated');
 const freshCatalog=JSON.parse(await readFile(syncCatalog,'utf8'));assert.equal(freshCatalog.models.find(m=>m.id==='gpt-6.3-astra').available,true);assert.equal(freshCatalog.models.find(m=>m.id==='gpt-6.1-sol').available,false);assert.equal(await readFile(path.join(syncRoot,'settings.json'),'utf8'),syncSettings);checked('daily model update preserves selected settings and marks missing selected model unavailable');
+assert.throws(()=>modelSelection(initial,syncRoot),/尚未出現在目前 Codex 可用清單/);
+assert.doesNotThrow(()=>modelSelection(initial));
+checked('model sync and worker selection use the local catalog without mutating the bundled catalog');
 await syncModels(syncRoot,syncOptions);assert.equal(syncCalls,1);checked('model discovery is limited to one attempt per day');
 const savedCatalog=await readFile(syncCatalog,'utf8');const staleCache=path.join(syncRoot,'stale-cache.json');await writeFile(staleCache,JSON.stringify({fetched_at:'2000-01-01T00:00:00Z',models:[]}));
 assert.equal((await syncModels(syncRoot,{...syncOptions,force:true,query:async()=>{throw new Error('offline');},cacheFile:staleCache})).state,'failed');assert.equal(await readFile(syncCatalog,'utf8'),savedCatalog);checked('offline or stale discovery keeps previous catalog instead of overwriting it');

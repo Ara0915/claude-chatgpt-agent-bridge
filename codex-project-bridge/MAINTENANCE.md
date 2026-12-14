@@ -47,7 +47,7 @@
 3. [`bin/Manage-CodexBridge.ps1`](bin/Manage-CodexBridge.ps1) 提供工作區、模型、核准及進度介面。使用者按下允許才建立自動派送所需的核准並觸發背景服務。[`src/auto-service.mjs`](src/auto-service.mjs) 由 `Start-AutoDispatch.ps1` 啟動；同一控制目錄只保留一個背景服務，[`src/auto-dispatch.mjs`](src/auto-dispatch.mjs) 依核准內容送入佇列，同時只派送一筆自動任務。發起端取得申請 ID 後只查狀態，別再送一份。
 4. Codex worker 在 `server.mjs` 呼叫 `codex exec`，依核准選唯讀或工作區寫入模式。[`src/codex-command.mjs`](src/codex-command.mjs) 處理 CLI 路徑變更；[`src/python-runtime.mjs`](src/python-runtime.mjs) 探測 Python。Windows 沙箱準備、所需套件與實際 Python 啟動都要在目標機另外驗證。[`src/claude-worker.mjs`](src/claude-worker.mjs) 以受限 Claude Code 執行檔案工具，Windows 反向 worker 目前無終端機。兩端都開獨立 CLI 任務，發起端需提供必要背景。
 5. [`src/review-policy.json`](src/review-policy.json) 的 `ml-review-2` 由 [`src/review-policy.mjs`](src/review-policy.mjs) 同時附加給兩個 worker。程式審查會查真實檔案、可取得的差異與基準，核對模型架構、資料、訓練、評估及測試；方案與資料任務按自己的證據評估。回覆紀錄帶規則版本與雜湊，可查是否附加。橋接器無法替使用者驗證所有審查結論。
-6. [`vendor/agent-bridge/`](vendor/agent-bridge/) 是上游的 broker、儲存與相關程式。工作區設定在 `settings.json`，工作區以外的本機控制目錄保留 `approvals/`、`sessions/`、背景服務心跳和日誌。`get_task` 可按 ID 找已保存的任務；`list_tasks` 只列出該連線的紀錄。模型目錄為 [`src/models.json`](src/models.json) 及 [`src/claude-models.json`](src/claude-models.json)。Codex 同步預設讀取可用的本機快取，帳號可用性要用實際派送確認。
+6. [`vendor/agent-bridge/`](vendor/agent-bridge/) 是上游的 broker、儲存與相關程式。工作區設定在 `settings.json`，工作區以外的本機控制目錄保留 `approvals/`、`sessions/`、背景服務心跳和日誌。`get_task` 可按 ID 找已保存的任務；`list_tasks` 只列出該連線的紀錄。安裝時從 [`src/models.json`](src/models.json) 及 [`src/claude-models.json`](src/claude-models.json) 複製選單。Codex 同步、派送和管理視窗共用控制目錄的 `models.json`；同步預設讀取可用的本機快取，帳號可用性要用實際派送確認。
 
 ## 換帳號、換機、升級與回復
 
